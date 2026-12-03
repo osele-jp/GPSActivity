@@ -12,10 +12,16 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.MapView
+import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.Marker
+import com.google.android.gms.maps.model.MarkerOptions
 
 class MainActivity : AppCompatActivity() {
+
+    private var marker: Marker? = null
 
     val locationRequestLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){
 
@@ -38,6 +44,31 @@ class MainActivity : AppCompatActivity() {
     }
 
     val locationListener = LocationListener { currentLocation ->
+       // speedTextView.text = currentLocation.speed.toString()
+        previousLocation?.run {
+            val currentSpeed =
+                (currentLocation.distanceTo(this) /(( currentLocation.time - this.time)/10000f ) )
+           if (currentSpeed > 1){
+               speedTextView.text = currentSpeed.toString()
+           }
+
+
+
+        }
+
+        previousLocation = currentLocation
+
+        val latlng = LatLng(currentLocation.latitude,currentLocation.longitude)
+
+        map?.animateCamera(CameraUpdateFactory.newLatLngZoom(latlng,17f))
+
+        if (marker == null){
+            marker = map?.addMarker(MarkerOptions()
+                .title("Me")
+                .position(latlng))
+        }else{
+            marker?.position = latlng
+        }
 
 
     }
@@ -54,6 +85,13 @@ class MainActivity : AppCompatActivity() {
 
         mapView.onCreate(savedInstanceState)
         mapView.getMapAsync { map = it }
+
+        locationRequestLauncher.launch(
+            arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            )
+        )
     }
 
     override fun onStart() {
@@ -65,7 +103,7 @@ class MainActivity : AppCompatActivity() {
         mapView.onResume()
 
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-
+            locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0f, locationListener)
         }
 
         super.onResume()
@@ -73,6 +111,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         mapView.onPause()
+        locationManager.removeUpdates { locationListener }
 
         super.onPause()
     }
